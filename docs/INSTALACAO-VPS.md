@@ -37,6 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh 
 | `PUBLIC_HOST` | IP público detectado | Endereço que os roteadores vão discar (IP ou domínio) |
 | `HTTP_PORT` | `80`, ou `8880` se a 80 estiver ocupada | Porta do painel |
 | `HTTPS_PORT` | `443`, ou `8443` se a 443 estiver ocupada | Porta HTTPS |
+| `ROUTER_PROXY_PORT` | `8881` | Porta da ponte até o painel web dos roteadores (**Pontos → Acessar roteador**) |
 | `INSTALL_DIR` | `/opt/Tunelo` | Onde instalar |
 | `CONFIGURE_FIREWALL` | `yes` | Libera as portas no UFW (se ele estiver ativo) |
 
@@ -56,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh 
 **Rodar de novo é seguro:** serve para **atualizar** o Tunelo, porque mantém o `.env`, o banco e os pontos.
 
 > ⚠️ **Firewall do provedor:** o script libera o UFW, mas não o firewall do **painel web do
-> provedor** (Security Group, Security List...). Libere lá **1701/UDP** e a porta do painel
+> provedor** (Security Group, Security List...). Libere lá **1701/UDP**, a porta do painel e a **8881/TCP** (ponte)
 > (veja o [passo 5.2](#52-firewall-do-provedor-muito-importante)).
 
 Depois da instalação, siga para o [primeiro acesso](#9-primeiro-acesso) e o
@@ -164,6 +165,7 @@ funcionar**. Peça ao provedor uma VPS KVM.
 | **1701** | **UDP** | VPN L2TP (os roteadores dos pontos discam aqui) |
 | 80 | TCP | Painel (HTTP) e emissão do certificado HTTPS |
 | 443 | TCP e UDP | Painel e API em HTTPS |
+| 8881 | TCP | Ponte até o painel web dos roteadores (acesso remoto pelo Tunelo) |
 | 22 | TCP | Seu SSH (não se tranque para fora!) |
 
 ### 5.1 Firewall do servidor (UFW)

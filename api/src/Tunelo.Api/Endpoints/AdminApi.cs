@@ -26,6 +26,7 @@ public static class AdminApi
         g.MapPost("/pontos/{id:guid}/revogar", Revogar);
         g.MapPost("/pontos/{id:guid}/reativar", Reativar);
         g.MapPost("/pontos/{id:guid}/teste", Teste);
+        PonteRoteador.MapAdmin(g);
 
         // ---- impressões ----
         g.MapGet("/impressoes", async (TuneloDb db, Guid? pontoId, StatusImpressao? status, int? take) =>

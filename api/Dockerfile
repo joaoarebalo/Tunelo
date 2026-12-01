@@ -11,6 +11,7 @@ WORKDIR /app
 COPY --from=build /app .
 # Roda como usuário sem privilégios (padrão das imagens .NET, UID 1654)
 USER $APP_UID
-ENV ASPNETCORE_HTTP_PORTS=8080
-EXPOSE 8080
+# 8080: API · 8081: ponte até o painel web dos roteadores
+ENV ASPNETCORE_HTTP_PORTS=8080;8081
+EXPOSE 8080 8081
 ENTRYPOINT ["dotnet", "Tunelo.Api.dll"]

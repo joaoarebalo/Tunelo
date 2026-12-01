@@ -137,6 +137,8 @@ export const api = {
   revogar: (id: string) => req<Ponto>('POST', `/api/admin/pontos/${id}/revogar`),
   reativar: (id: string) => req<Credenciais>('POST', `/api/admin/pontos/${id}/reativar`),
   teste: (id: string) => req<Impressao>('POST', `/api/admin/pontos/${id}/teste`),
+  acessoRoteador: (id: string, porta: number) =>
+    req<{ portaPonte: number; caminho: string; destino: string }>('POST', `/api/admin/pontos/${id}/acesso-roteador`, { porta }),
   impressoes: (filtro: { pontoId?: string; status?: string } = {}) => {
     const q = new URLSearchParams(Object.entries(filtro).filter(([, v]) => v) as [string, string][])
     return req<Impressao[]>('GET', `/api/admin/impressoes?${q}`)

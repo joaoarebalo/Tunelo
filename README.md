@@ -145,7 +145,7 @@ Mesmo diagrama em texto:
 
 **Telas do painel:**
 - **Início:** mapa de pontos coloridos por estado e medidores de sucesso e disponibilidade.
-- **Pontos:** cadastrar, configurar o roteador, imprimir teste, revogar e reativar.
+- **Pontos:** cadastrar, configurar o roteador, imprimir teste, **acessar o painel web do roteador remotamente** (ponte pelo túnel, sem VPN no seu PC), revogar e reativar.
 - **Alarmes:** pontos com problema e impressões com falha ou incertas.
 - **Impressões:** a fila, com reenvio.
 - **Logs:** a trilha de auditoria completa.
@@ -174,6 +174,20 @@ Imprimir pela VPN parece só "abrir um socket na 9100", mas na prática:
 | **Duas conexões na mesma impressora** | Fila **sequencial por ponto** e paralela entre pontos. O monitor não testa a impressora enquanto há envio em andamento. |
 | **MTU/MSS da VPN** (etiqueta com imagem trava) | Interfaces PPP com MTU 1400. Como as conexões até a impressora nascem na própria VPS, o MSS do TCP já sai ajustado, sem depender do roteador do ponto (que geralmente não tem essa opção). |
 | **Serviço reinicia no meio de um envio** | Na volta, trabalhos `Processando` viram `Incerto` (não dá para saber se imprimiu). |
+
+## Acesso remoto aos roteadores (ponte)
+
+Em **Pontos → Acessar roteador**, o Tunelo abre o painel web do roteador do ponto numa aba nova,
+**sem instalar VPN no seu computador**, no estilo dos terminais web dos provedores de VPS:
+
+```
+Navegador ──▶ VPS:8881 (ponte) ──▶ API (dentro do túnel) ──▶ http://10.100.0.x:PORTA (painel do roteador)
+```
+
+- **Link de uso único:** vale por 2 minutos. Ao abrir, vira uma sessão em cookie HttpOnly, que **encerra após 30 min sem uso**.
+- **Raiz própria:** a ponte ocupa a raiz de uma porta própria, então o painel do roteador funciona sem reescrever HTML. `Host`, `Origin` e `Referer` são ajustados para o IP do roteador, porque firmwares TP-Link recusam requisições de outro host.
+- **Auditoria:** cada acesso fica registrado nos logs (quem abriu, qual ponto e qual porta).
+- **No roteador:** é preciso ativar o **gerenciamento remoto** (no Archer C20: *Sistema → Gerenciamento remoto*, ex.: porta 8888).
 
 ## Segurança
 

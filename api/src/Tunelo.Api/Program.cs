@@ -19,6 +19,8 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddSingleton<PrimeiroAcesso>();
+builder.Services.AddSingleton<AcessoRoteador>();
+builder.Services.AddHttpForwarder();
 builder.Services.AddSingleton<ChapSecrets>();
 builder.Services.AddSingleton<Impressora>();
 builder.Services.AddSingleton<Despachante>();
@@ -53,6 +55,9 @@ if (opt.InternalSecret.Length < 16)
     throw new InvalidOperationException("Tunelo__InternalSecret precisa ter pelo menos 16 caracteres (INTERNAL_SECRET no .env)");
 
 await PrepararBancoAsync(app);
+
+// Porta da ponte: tudo que chega nela vai para o painel web do roteador (ver PonteRoteador)
+app.MapWhen(ctx => ctx.Connection.LocalPort == opt.PontePorta, ponte => ponte.Run(PonteRoteador.Atender));
 
 app.UseForwardedHeaders();
 app.UseRateLimiter();

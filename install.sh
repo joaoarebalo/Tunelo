@@ -19,6 +19,7 @@ DOMAIN="${DOMAIN:-}"             # domínio para HTTPS automático (vazio = aces
 PUBLIC_HOST="${PUBLIC_HOST:-}"   # IP/domínio público que o roteador vai discar (vazio = detecta)
 HTTP_PORT="${HTTP_PORT:-}"       # porta do painel (vazio = 80, ou 8880 se a 80 estiver ocupada)
 HTTPS_PORT="${HTTPS_PORT:-}"     # porta HTTPS (vazio = 443, ou 8443 se a 443 estiver ocupada)
+ROUTER_PROXY_PORT="${ROUTER_PROXY_PORT:-}"  # porta da ponte até o painel dos roteadores (vazio = 8881)
 INSTALL_DIR="${INSTALL_DIR:-/opt/Tunelo}"
 REPO="${REPO:-https://github.com/joaoarebalo/Tunelo.git}"
 BRANCH="${BRANCH:-main}"
@@ -88,6 +89,7 @@ if [ -f "$ENV_FILE" ]; then
   # Reinstalação: mantém as portas já escolhidas
   HTTP_PORT="${HTTP_PORT:-$(grep -E '^HTTP_PORT=' "$ENV_FILE" | cut -d= -f2)}"
   HTTPS_PORT="${HTTPS_PORT:-$(grep -E '^HTTPS_PORT=' "$ENV_FILE" | cut -d= -f2)}"
+  ROUTER_PROXY_PORT="${ROUTER_PROXY_PORT:-$(grep -E '^ROUTER_PROXY_PORT=' "$ENV_FILE" | cut -d= -f2)}"
 fi
 tunelo_rodando() { docker ps --format '{{.Names}}' | grep -q '^tunelo-web'; }
 if [ -z "$HTTP_PORT" ]; then
@@ -96,18 +98,23 @@ fi
 if [ -z "$HTTPS_PORT" ]; then
   if porta_tcp_ocupada 443 && ! tunelo_rodando; then HTTPS_PORT=8443; else HTTPS_PORT=443; fi
 fi
+if [ -z "$ROUTER_PROXY_PORT" ]; then
+  ROUTER_PROXY_PORT=8881
+  if porta_tcp_ocupada 8881 && ! docker ps --format '{{.Names}}' | grep -q '^tunelo-vpn'; then ROUTER_PROXY_PORT=8882; fi
+fi
 if [ -n "$DOMAIN" ] && { [ "$HTTP_PORT" != 80 ] || [ "$HTTPS_PORT" != 443 ]; }; then
   aviso "Com domínio, o HTTPS automático precisa das portas 80 e 443 livres. Sem elas o certificado não é emitido."
 fi
-ok "Painel: HTTP $HTTP_PORT / HTTPS $HTTPS_PORT"
+ok "Painel: HTTP $HTTP_PORT / HTTPS $HTTPS_PORT · Ponte dos roteadores: $ROUTER_PROXY_PORT"
 
 if [ "$CONFIGURE_FIREWALL" = yes ] && command -v ufw >/dev/null && ufw status | grep -q "Status: active"; then
   ufw allow 1701/udp comment 'Tunelo VPN L2TP' >/dev/null
   ufw allow "$HTTP_PORT"/tcp comment 'Tunelo painel' >/dev/null
   ufw allow "$HTTPS_PORT"/tcp comment 'Tunelo painel HTTPS' >/dev/null
-  ok "UFW: liberadas 1701/udp, $HTTP_PORT/tcp e $HTTPS_PORT/tcp"
+  ufw allow "$ROUTER_PROXY_PORT"/tcp comment 'Tunelo ponte roteadores' >/dev/null
+  ok "UFW: liberadas 1701/udp, $HTTP_PORT/tcp, $HTTPS_PORT/tcp e $ROUTER_PROXY_PORT/tcp"
 else
-  aviso "UFW inativo ou ignorado: confira o firewall do PROVEDOR (1701/UDP, $HTTP_PORT e $HTTPS_PORT/TCP)"
+  aviso "UFW inativo ou ignorado: confira o firewall do PROVEDOR (1701/UDP, $HTTP_PORT, $HTTPS_PORT e $ROUTER_PROXY_PORT/TCP)"
 fi
 
 # ------------------------------------------------------------------ 5. código
@@ -143,6 +150,7 @@ if [ -f "$ENV_FILE" ]; then
   atualizar DOMAIN "${DOMAIN:-:80}"
   atualizar HTTP_PORT "$HTTP_PORT"
   atualizar HTTPS_PORT "$HTTPS_PORT"
+  atualizar ROUTER_PROXY_PORT "$ROUTER_PROXY_PORT"
   ok ".env existente reaproveitado (segredos mantidos)"
 else
   cat > "$ENV_FILE" <<EOF
@@ -153,6 +161,7 @@ INTERNAL_SECRET=$(openssl rand -hex 24)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 HTTP_PORT=$HTTP_PORT
 HTTPS_PORT=$HTTPS_PORT
+ROUTER_PROXY_PORT=$ROUTER_PROXY_PORT
 TZ=$TZ_VALUE
 EOF
   ok ".env criado com segredos aleatórios"
@@ -192,6 +201,7 @@ elif [ -n "$CODIGO" ]; then
   echo "    Código de acesso .. ${negrito}${amarelo}$CODIGO${fim}  (use na tela de Primeiro acesso)"
 fi
 echo "    Servidor VPN ...... $PUBLIC_HOST  (L2TP, porta 1701/UDP)"
+echo "    Ponte roteadores .. porta $ROUTER_PROXY_PORT  (Pontos → Acessar roteador)"
 echo "    Pasta ............. $INSTALL_DIR"
 echo
 if [ -n "$JA_TEM_ADMIN" ]; then

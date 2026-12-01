@@ -33,6 +33,12 @@ public sealed class TuneloOptions
     /// <summary>Tentativas de envio antes de marcar FALHA (as esperas com o túnel offline não contam).</summary>
     public int MaxTentativas { get; set; } = 3;
 
+    /// <summary>Porta interna da "ponte" até o painel web dos roteadores.</summary>
+    public int PontePorta { get; set; } = 8081;
+
+    /// <summary>Porta pública (no host) em que a ponte fica acessível. Usada para montar o link no painel.</summary>
+    public int PontePortaPublica { get; set; } = 8881;
+
     /// <summary>Trabalhos pendentes há mais que isso são marcados como FALHA (expirado).</summary>
     public int ExpiraEmHoras { get; set; } = 24;
 }

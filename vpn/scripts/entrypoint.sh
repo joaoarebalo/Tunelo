@@ -28,6 +28,12 @@ mkdir -p /etc/tunelo
 printf '%s' "$INTERNAL_SECRET" > /etc/tunelo/internal_secret
 chmod 600 /etc/tunelo/internal_secret
 
+# Velocidade de detecção de queda (eco LCP)
+ECO_INTERVALO="${VPN_ECO_INTERVALO:-5}"
+ECO_FALHAS="${VPN_ECO_FALHAS:-4}"
+sed -i "s/^lcp-echo-interval .*/lcp-echo-interval $ECO_INTERVALO/; s/^lcp-echo-failure .*/lcp-echo-failure $ECO_FALHAS/" /etc/ppp/options.xl2tpd
+echo "[tunelo-vpn] queda detectada em ~$((ECO_INTERVALO * ECO_FALHAS))s (eco a cada ${ECO_INTERVALO}s, ${ECO_FALHAS} falhas)"
+
 # O arquivo de credenciais é gerado pela API (volume compartilhado).
 touch "$DATA_DIR/chap-secrets"
 chmod 600 "$DATA_DIR/chap-secrets"

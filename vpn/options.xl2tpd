@@ -18,8 +18,13 @@ mru 1400
 nodefaultroute
 noproxyarp
 
-# Detecta túnel morto: 4 ecos sem resposta (~2 min) derrubam a sessão
-lcp-echo-interval 30
+# Detecta túnel morto (ex.: a internet do ponto caiu sem o roteador avisar):
+# um eco LCP a cada N segundos; após M ecos sem resposta a sessão cai e o
+# ip-down avisa a API na hora. Padrão 5s x 4 = ~20s. Ajustável no .env
+# (VPN_ECO_INTERVALO / VPN_ECO_FALHAS); o entrypoint reescreve estas linhas.
+lcp-echo-interval 5
 lcp-echo-failure 4
+# só envia eco quando o túnel está sem tráfego (não gasta nada com o link em uso)
+lcp-echo-adaptive
 
 logfd 2

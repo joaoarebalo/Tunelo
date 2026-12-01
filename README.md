@@ -167,7 +167,7 @@ Imprimir pela VPN parece só "abrir um socket na 9100", mas na prática:
 
 | Problema | Como o Tunelo trata |
 |---|---|
-| **O túnel cai** (link instável, roteador reinicia) | O roteador redisca sozinho. O despachante não tenta enviar com o túnel offline: o trabalho espera **sem gastar tentativa** e sai assim que o túnel volta (o `ip-up` libera a fila na hora). |
+| **O túnel cai** (link instável, roteador reinicia) | **Detecção em ~20 s** mesmo quando a internet do ponto cai sem aviso: eco LCP a cada 5 s, sessão encerrada após 4 sem resposta (ajustável em `VPN_ECO_INTERVALO`/`VPN_ECO_FALHAS`), e o `ip-down` atualiza o painel na hora. O roteador redisca sozinho. O despachante não tenta enviar com o túnel offline: o trabalho espera **sem gastar tentativa** e sai assim que o túnel volta (o `ip-up` libera a fila na hora). |
 | **A porta 9100 não confirma a impressão** | Antes de enviar, consulta o estado com `~HS` (sem papel, pausada, cabeça aberta). Se tiver problema, não envia e tenta de novo depois. |
 | **Retentar pode duplicar etiqueta** | A retentativa depende da **fase da falha**. Falhou antes de conectar: retenta com espera exponencial (10s, 30s...) até **3 tentativas** (configurável em `MAX_TENTATIVAS`), depois `Falha`. Caiu **durante** o envio: `Incerto`, sem retentativa automática (o operador confere e reenvia). Além disso, a `idempotencyKey` evita duplicar quando o sistema de origem repete a requisição. |
 | **Cópias em várias conexões** | Envia tudo numa conexão só, inserindo `^PQn` no ZPL. |

@@ -38,6 +38,7 @@ curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh 
 | `HTTP_PORT` | `80`, ou `8880` se a 80 estiver ocupada | Porta do painel |
 | `HTTPS_PORT` | `443`, ou `8443` se a 443 estiver ocupada | Porta HTTPS |
 | `ROUTER_PROXY_PORT` | `8881` | Porta da ponte até o painel web dos roteadores (**Pontos → Acessar roteador**) |
+| `VPN_ECO_INTERVALO` / `VPN_ECO_FALHAS` | `5` / `4` | Velocidade para detectar ponto que caiu: ~5×4 = 20 s. Em links muito instáveis, aumente (ex.: 10 e 6) |
 | `INSTALL_DIR` | `/opt/Tunelo` | Onde instalar |
 | `CONFIGURE_FIREWALL` | `yes` | Libera as portas no UFW (se ele estiver ativo) |
 

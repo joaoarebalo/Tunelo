@@ -25,6 +25,9 @@ services:
     privileged: true
     environment:
       INTERNAL_SECRET: ${INTERNAL_SECRET:?defina INTERNAL_SECRET no .env}
+      # detecção de queda do túnel: eco a cada N s, cai após M sem resposta (~N*M s)
+      VPN_ECO_INTERVALO: ${VPN_ECO_INTERVALO:-5}
+      VPN_ECO_FALHAS: ${VPN_ECO_FALHAS:-4}
     ports:
       - "1701:1701/udp"
       # ponte até o painel web dos roteadores (servida pela API, que usa esta rede)

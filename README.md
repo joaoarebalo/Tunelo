@@ -189,29 +189,29 @@ Imprimir pela VPN parece só "abrir um socket na 9100", mas na prática:
 
 ## Instalação rápida
 
-Você precisa de uma **VPS Linux (KVM) com IP público** e Docker. O passo a passo completo, com
-firewall, portas, domínio e checagens, está em **[docs/INSTALACAO-VPS.md](docs/INSTALACAO-VPS.md)**.
+Numa **VPS Linux (KVM) com IP público**, como root, um comando só:
 
 ```bash
-# 1. módulos do kernel usados pela VPN (no host)
-sudo modprobe ppp_generic ppp_async ppp_mppe l2tp_ppp
-
-# 2. código e configuração
-git clone https://github.com/joaoarebalo/Tunelo.git && cd Tunelo
-cp .env.example .env
-nano .env        # PUBLIC_HOST, DOMAIN, INTERNAL_SECRET, POSTGRES_PASSWORD
-
-# 3. liberar portas (e também no painel/firewall do provedor!)
-sudo ufw allow 1701/udp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp
-
-# 4. subir
-docker compose up -d --build
-
-# 5. pegar o código de primeiro acesso
-docker compose logs api | grep -A3 "PRIMEIRO ACESSO"
+curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh | bash
 ```
 
-Abra `https://SEU_DOMINIO` (ou `http://IP_DA_VPS`), informe o código, crie o administrador e cadastre o primeiro ponto.
+O instalador faz tudo sozinho:
+- confere o servidor e instala o Docker, se precisar;
+- carrega os módulos PPP do kernel;
+- escolhe as portas (usa 8880 se a 80 já tiver Apache/Nginx) e libera no UFW;
+- gera o `.env` com segredos aleatórios e sobe os containers.
+
+No final, ele mostra **o endereço do painel e o código de primeiro acesso**.
+
+Com domínio e HTTPS automático:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh | DOMAIN=tunelo.seudominio.com bash
+```
+
+Rodar o mesmo comando de novo **atualiza** a instalação e mantém os dados. Opções, o que cada etapa
+faz, o passo a passo manual, firewall do provedor e solução de problemas estão em
+**[docs/INSTALACAO-VPS.md](docs/INSTALACAO-VPS.md)**.
 
 ## Configurando um ponto (TP-Link Archer C20)
 
@@ -277,6 +277,7 @@ A VPN só funciona no Linux (kernel com PPP). Para testar a impressão sem impre
 
 ```
 .
+├── install.sh              # instalador de um comando
 ├── docker-compose.yml      # sobe tudo
 ├── .env.example            # configuração
 ├── vpn/                    # servidor L2TP (xl2tpd + pppd + scripts)

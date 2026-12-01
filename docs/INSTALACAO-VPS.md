@@ -1,6 +1,73 @@
 # Instalando o Tunelo numa VPS
 
-Este guia leva uma VPS "zerada" até o primeiro ponto imprimindo. Tempo estimado: **20 a 30 minutos**.
+## ⚡ Instalação em um comando
+
+Numa VPS Linux (KVM, Ubuntu/Debian) com IP público, entre como **root** e rode:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh | bash
+```
+
+Ao final, ele mostra o endereço do painel e o **código de primeiro acesso**:
+
+```
+  ✔ Tunelo instalado!
+
+    Painel ............ http://203.0.113.10:8880
+    Código de acesso .. K7PQ-2MXN-8RTA  (use na tela de Primeiro acesso)
+    Servidor VPN ...... 203.0.113.10  (L2TP, porta 1701/UDP)
+    Pasta ............. /opt/Tunelo
+```
+
+### Configurações opcionais
+
+Coloque as variáveis **antes do `bash`**. Tudo é opcional: o que não for informado é detectado sozinho.
+
+```bash
+# com domínio (HTTPS automático via Let's Encrypt)
+curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh | DOMAIN=tunelo.seudominio.com bash
+
+# escolhendo a porta do painel
+curl -fsSL https://raw.githubusercontent.com/joaoarebalo/Tunelo/main/install.sh | HTTP_PORT=9000 HTTPS_PORT=9443 bash
+```
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `DOMAIN` | vazio (acesso por IP) | Domínio do painel. Com ele, o Caddy emite o certificado HTTPS sozinho (precisa das portas 80/443 livres) |
+| `PUBLIC_HOST` | IP público detectado | Endereço que os roteadores vão discar (IP ou domínio) |
+| `HTTP_PORT` | `80`, ou `8880` se a 80 estiver ocupada | Porta do painel |
+| `HTTPS_PORT` | `443`, ou `8443` se a 443 estiver ocupada | Porta HTTPS |
+| `INSTALL_DIR` | `/opt/Tunelo` | Onde instalar |
+| `CONFIGURE_FIREWALL` | `yes` | Libera as portas no UFW (se ele estiver ativo) |
+
+### O que o instalador faz
+
+1. **Confere o servidor:** precisa ser root e KVM (OpenVZ/LXC não suportam PPP).
+2. **Instala o Docker**, se não tiver (script oficial).
+3. **Carrega os módulos PPP/L2TP** do kernel e deixa configurado para o boot.
+4. **Checa as portas:**
+   - aborta se a 1701/UDP já for de outra VPN;
+   - usa 8880/8443 se a 80/443 já forem de um Apache/Nginx;
+   - libera as portas no UFW.
+5. **Baixa o código** em `/opt/Tunelo` (ou atualiza, se já existir).
+6. **Cria o `.env`** com segredos aleatórios. Na reinstalação, reaproveita o existente.
+7. **Sobe os containers**, espera a API e mostra o resumo com o código.
+
+**Rodar de novo é seguro:** serve para **atualizar** o Tunelo, porque mantém o `.env`, o banco e os pontos.
+
+> ⚠️ **Firewall do provedor:** o script libera o UFW, mas não o firewall do **painel web do
+> provedor** (Security Group, Security List...). Libere lá **1701/UDP** e a porta do painel
+> (veja o [passo 5.2](#52-firewall-do-provedor-muito-importante)).
+
+Depois da instalação, siga para o [primeiro acesso](#9-primeiro-acesso) e o
+[cadastro do primeiro ponto](#10-cadastrar-e-configurar-o-primeiro-ponto).
+
+---
+
+## Instalação manual (passo a passo)
+
+Se preferir entender ou fazer cada etapa à mão, este guia leva uma VPS "zerada" até o primeiro
+ponto imprimindo. Tempo estimado: **20 a 30 minutos**.
 
 - [1. Requisitos](#1-requisitos)
 - [2. Acessar a VPS](#2-acessar-a-vps)

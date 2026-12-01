@@ -87,9 +87,9 @@ ok "1701/UDP (VPN L2TP) disponível"
 ENV_FILE="$INSTALL_DIR/.env"
 if [ -f "$ENV_FILE" ]; then
   # Reinstalação: mantém as portas já escolhidas
-  HTTP_PORT="${HTTP_PORT:-$(grep -E '^HTTP_PORT=' "$ENV_FILE" | cut -d= -f2)}"
-  HTTPS_PORT="${HTTPS_PORT:-$(grep -E '^HTTPS_PORT=' "$ENV_FILE" | cut -d= -f2)}"
-  ROUTER_PROXY_PORT="${ROUTER_PROXY_PORT:-$(grep -E '^ROUTER_PROXY_PORT=' "$ENV_FILE" | cut -d= -f2)}"
+  HTTP_PORT="${HTTP_PORT:-$(grep -E '^HTTP_PORT=' "$ENV_FILE" | cut -d= -f2 || true)}"
+  HTTPS_PORT="${HTTPS_PORT:-$(grep -E '^HTTPS_PORT=' "$ENV_FILE" | cut -d= -f2 || true)}"
+  ROUTER_PROXY_PORT="${ROUTER_PROXY_PORT:-$(grep -E '^ROUTER_PROXY_PORT=' "$ENV_FILE" | cut -d= -f2 || true)}"
 fi
 tunelo_rodando() { docker ps --format '{{.Names}}' | grep -q '^tunelo-web'; }
 if [ -z "$HTTP_PORT" ]; then

@@ -176,7 +176,7 @@ done
 echo
 [ -n "$PRONTO" ] || { docker compose ps; erro "A API não subiu. Veja: cd $INSTALL_DIR && docker compose logs api"; }
 ok "Todos os serviços no ar:"
-docker compose ps --format '      {{.Service}}: {{.Status}}'
+docker compose ps --format '{{.Service}}: {{.Status}}' | sed 's/^/      /'
 
 # ------------------------------------------------------------------ resumo
 if [ -n "$DOMAIN" ]; then URL="https://$DOMAIN"; elif [ "$HTTP_PORT" = 80 ]; then URL="http://$PUBLIC_HOST"; else URL="http://$PUBLIC_HOST:$HTTP_PORT"; fi
@@ -194,6 +194,10 @@ fi
 echo "    Servidor VPN ...... $PUBLIC_HOST  (L2TP, porta 1701/UDP)"
 echo "    Pasta ............. $INSTALL_DIR"
 echo
-echo "    Próximos passos: abra o painel, crie o admin e cadastre o primeiro ponto."
+if [ -n "$JA_TEM_ADMIN" ]; then
+  echo "    Próximos passos: entre no painel e cadastre/gerencie os pontos."
+else
+  echo "    Próximos passos: abra o painel, crie o admin com o código e cadastre o primeiro ponto."
+fi
 echo "    Logs: cd $INSTALL_DIR && docker compose logs -f api"
 echo

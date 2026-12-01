@@ -1,0 +1,74 @@
+# Tunelo — impressão remota sem computador local
+# Uso: cp .env.example .env  (edite)  &&  docker compose up -d --build
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tunelo
+      POSTGRES_USER: tunelo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tunelo -d tunelo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Servidor L2TP (sem IPsec). Precisa de privilégios porque cria interfaces
+  # PPP no kernel. A porta 1701/udp precisa estar liberada na VPS.
+  vpn:
+    build: ./vpn
+    restart: unless-stopped
+    privileged: true
+    environment:
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?defina INTERNAL_SECRET no .env}
+    ports:
+      - "1701:1701/udp"
+    volumes:
+      - vpn-data:/data
+      - /lib/modules:/lib/modules:ro
+
+  # API + fila + despachante. Usa o MESMO namespace de rede da VPN para
+  # enxergar os IPs dos pontos (10.100.0.x) pelas interfaces ppp.
+  api:
+    build: ./api
+    restart: unless-stopped
+    network_mode: "service:vpn"
+    depends_on:
+      vpn:
+        condition: service_started
+        restart: true
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Tunelo: "Host=db;Database=tunelo;Username=tunelo;Password=${POSTGRES_PASSWORD}"
+      Tunelo__InternalSecret: ${INTERNAL_SECRET}
+      Tunelo__PublicHost: ${PUBLIC_HOST:-}
+      TZ: ${TZ:-America/Sao_Paulo}
+    volumes:
+      - vpn-data:/data
+
+  # Painel React + HTTPS (Caddy) + proxy para a API
+  web:
+    build: ./web
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  pgdata:
+  vpn-data:
+  caddy-data:
+  caddy-config:

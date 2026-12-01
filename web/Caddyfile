@@ -1,0 +1,29 @@
+# DOMAIN vem do .env:
+#   - um domínio (ex.: tunelo.seudominio.com) → HTTPS automático (Let's Encrypt)
+#   - ":80"                                   → só HTTP (teste rápido pelo IP)
+{$DOMAIN::80} {
+	encode gzip
+
+	# API: a API roda no namespace de rede do container "vpn", na porta 8080
+	handle /api/* {
+		reverse_proxy vpn:8080
+	}
+
+	# Rotas internas (avisos da VPN) nunca ficam expostas na internet
+	handle /internal/* {
+		respond 404
+	}
+
+	# Painel (SPA)
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}

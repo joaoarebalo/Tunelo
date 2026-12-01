@@ -1,0 +1,19 @@
+# segredos
+.env
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+
+# Node
+node_modules/
+dist/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tsbuildinfo

@@ -1,0 +1,16 @@
+#!/bin/bash
+# Chamado pelo pppd quando um ponto conecta (substitui o /etc/ppp/ip-up do Debian).
+# Argumentos: $1=interface $2=tty $3=velocidade $4=ip-local $5=ip-remoto $6=ipparam
+# O pppd roda este script com ambiente limpo, mas exporta PEERNAME (usuário
+# autenticado). Como o script é filho direto do pppd, $PPID é o PID da sessão,
+# usado pelo guard para derrubar pontos revogados.
+IFACE="$1"; REMOTE_IP="$5"; USER_NAME="${PEERNAME:-desconhecido}"
+SECRET="$(cat /etc/tunelo/internal_secret 2>/dev/null)"
+
+printf '%s %s %s\n' "$USER_NAME" "$PPID" "$REMOTE_IP" > "/data/sessions/$IFACE"
+
+/usr/bin/curl -s -m 5 -X POST "http://127.0.0.1:8080/internal/vpn/eventos" \
+  -H "Content-Type: application/json" \
+  -H "X-Tunelo-Internal: $SECRET" \
+  -d "{\"tipo\":\"up\",\"usuario\":\"$USER_NAME\",\"interface\":\"$IFACE\",\"ip\":\"$REMOTE_IP\"}" >/dev/null || true
+exit 0

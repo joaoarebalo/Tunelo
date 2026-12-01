@@ -1,0 +1,25 @@
+# Opções do pppd para cada ponto
+
+# IP do servidor dentro do túnel (o do ponto vem do chap-secrets)
+10.100.0.1:
+
+# Autenticação: CHAP ou MS-CHAPv2 (o que o roteador suportar), nunca PAP
+auth
+require-chap
+require-mschap-v2
+refuse-pap
+noccp
+
+# MTU reduzida por causa do encapsulamento L2TP. O TCP que a API abre até a
+# impressora calcula o MSS a partir dela (evita travar etiquetas grandes).
+mtu 1400
+mru 1400
+
+nodefaultroute
+noproxyarp
+
+# Detecta túnel morto: 4 ecos sem resposta (~2 min) derrubam a sessão
+lcp-echo-interval 30
+lcp-echo-failure 4
+
+logfd 2

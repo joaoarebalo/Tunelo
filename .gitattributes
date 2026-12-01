@@ -1,0 +1,7 @@
+* text=auto
+# Scripts que rodam no Linux precisam de LF (mesmo editados no Windows)
+*.sh text eol=lf
+vpn/scripts/* text eol=lf
+vpn/*.conf text eol=lf
+vpn/options.xl2tpd text eol=lf
+Caddyfile text eol=lf

@@ -45,8 +45,15 @@ public sealed class MonitorPontos(
         var sessoes = new Dictionary<string, string>();
         foreach (var arq in Directory.GetFiles(pasta))
         {
-            var partes = (await File.ReadAllTextAsync(arq, ct)).Trim().Split(' ');
-            if (partes.Length >= 1 && partes[0].Length > 0) sessoes[partes[0]] = Path.GetFileName(arq);
+            try
+            {
+                var partes = (await File.ReadAllTextAsync(arq, ct)).Trim().Split(' ');
+                if (partes.Length >= 1 && partes[0].Length > 0) sessoes[partes[0]] = Path.GetFileName(arq);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                log.LogWarning("Não consegui ler a sessão {Arquivo}: {Erro}", arq, ex.Message);
+            }
         }
 
         await using var scope = scopes.CreateAsyncScope();
@@ -56,6 +63,11 @@ public sealed class MonitorPontos(
         foreach (var p in pontos)
         {
             var online = sessoes.TryGetValue(p.Usuario, out var iface);
+            if (online && p.Online && p.Interface != iface)
+            {
+                p.Interface = iface; // reconectou em outra interface
+                mudou = true;
+            }
             if (online == p.Online) continue;
             mudou = true;
             p.Online = online;

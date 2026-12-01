@@ -47,6 +47,7 @@ services:
       ConnectionStrings__Tunelo: "Host=db;Database=tunelo;Username=tunelo;Password=${POSTGRES_PASSWORD}"
       Tunelo__InternalSecret: ${INTERNAL_SECRET}
       Tunelo__PublicHost: ${PUBLIC_HOST:-}
+      Tunelo__MaxTentativas: ${MAX_TENTATIVAS:-3}
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
       - vpn-data:/data

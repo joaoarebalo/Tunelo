@@ -112,8 +112,9 @@ function ModalCredenciais({ c, onFechar }: { c: Credenciais; onFechar: () => voi
           </div>
         ))}
       </div>
+      <p className="muted">{c.instrucoes[0]}</p>
       <ol className="passos">
-        {c.instrucoes.map((i) => <li key={i}>{i.replace(/^\d+\.\s*/, '')}</li>)}
+        {c.instrucoes.slice(1).map((i) => <li key={i}>{i.replace(/^\d+\.\s*/, '')}</li>)}
       </ol>
       <p className="muted">A senha fica guardada no servidor; dá pra abrir esta tela de novo em "Configurar roteador".</p>
       <div className="rodape"><button className="primario" onClick={onFechar}>Pronto</button></div>

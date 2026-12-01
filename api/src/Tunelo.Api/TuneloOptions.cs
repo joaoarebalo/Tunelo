@@ -30,7 +30,8 @@ public sealed class TuneloOptions
     public bool HostStatusEnabled { get; set; } = true;
 
     public int ConnectTimeoutSeconds { get; set; } = 5;
-    public int MaxTentativas { get; set; } = 8;
+    /// <summary>Tentativas de envio antes de marcar FALHA (as esperas com o túnel offline não contam).</summary>
+    public int MaxTentativas { get; set; } = 3;
 
     /// <summary>Trabalhos pendentes há mais que isso são marcados como FALHA (expirado).</summary>
     public int ExpiraEmHoras { get; set; } = 24;

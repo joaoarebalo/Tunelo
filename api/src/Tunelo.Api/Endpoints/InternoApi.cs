@@ -31,6 +31,13 @@ public static class InternoApi
                 p.UltimaConexaoEm = DateTime.UtcNow;
                 db.Registrar(TiposEvento.VpnConectou, $"'{p.Nome}' conectado ({req.Ip} via {req.Interface})", "info", p.Id);
             }
+            else if (p.Online && p.Interface is not null && req.Interface is not null && p.Interface != req.Interface)
+            {
+                // O roteador reconectou (sessão nova em outra interface) antes de a
+                // sessão antiga expirar: a queda da antiga não deixa o ponto offline.
+                db.Registrar(TiposEvento.VpnCaiu,
+                    $"'{p.Nome}': sessão antiga ({req.Interface}) encerrada; continua conectado via {p.Interface}", "info", p.Id);
+            }
             else
             {
                 p.Online = false;

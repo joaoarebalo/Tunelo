@@ -59,10 +59,11 @@ services:
       - api
     environment:
       DOMAIN: ${DOMAIN:-:80}
+    # Portas no host configuráveis (útil quando a VPS já tem Apache/Nginx na 80/443)
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
     volumes:
       - caddy-data:/data
       - caddy-config:/config

@@ -28,8 +28,18 @@ public sealed class Despachante(
     private readonly ConcurrentDictionary<Guid, byte> _pontosEmAndamento = new();
     private readonly SemaphoreSlim _sinal = new(0);
 
-    /// <summary>Pontos com impressão em andamento (o monitor evita conectar neles).</summary>
-    public bool Ocupado(Guid pontoId) => _pontosEmAndamento.ContainsKey(pontoId);
+    /// <summary>Teto de tempo por trabalho: nenhum envio prende a fila do ponto por mais que isso.</summary>
+    private static readonly TimeSpan TempoMaximoPorTrabalho = TimeSpan.FromMinutes(2);
+
+    /// <summary>Trabalho em "Processando" sem atualização há mais que isso é considerado preso.</summary>
+    private static readonly TimeSpan PresoApos = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Reserva o ponto (uma única conexão com a impressora por vez). Usado pelo
+    /// monitor para não testar a impressora enquanto o despachante envia, e vice-versa.
+    /// </summary>
+    public bool TentarReservar(Guid pontoId) => _pontosEmAndamento.TryAdd(pontoId, 0);
+    public void Liberar(Guid pontoId) => _pontosEmAndamento.TryRemove(pontoId, out _);
 
     /// <summary>Acorda o despachante (chamado quando um trabalho novo entra na fila).</summary>
     public void Acordar()
@@ -39,13 +49,22 @@ public sealed class Despachante(
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        await RecuperarInterrompidosAsync(ct);
+        // Na subida, tudo que ficou em "Processando" foi interrompido pelo reinício
+        await RecuperarPresosAsync(TimeSpan.Zero, "Serviço reiniciado durante o envio", ct);
 
+        var ultimaVarredura = DateTime.UtcNow;
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 await DistribuirAsync(ct);
+
+                // Varredura periódica: nenhum trabalho fica preso em "Processando" para sempre
+                if (DateTime.UtcNow - ultimaVarredura > TimeSpan.FromMinutes(1))
+                {
+                    ultimaVarredura = DateTime.UtcNow;
+                    await RecuperarPresosAsync(PresoApos, $"Preso em processamento por mais de {PresoApos.TotalMinutes:0} min", ct);
+                }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -56,21 +75,29 @@ public sealed class Despachante(
         }
     }
 
-    /// <summary>Se a API caiu no meio de um envio, não dá pra saber se imprimiu.</summary>
-    private async Task RecuperarInterrompidosAsync(CancellationToken ct)
+    /// <summary>
+    /// Trabalhos parados em "Processando" (reinício no meio do envio ou falha inesperada)
+    /// viram INCERTO: não dá pra saber se imprimiram, então não são reenviados sozinhos.
+    /// </summary>
+    private async Task RecuperarPresosAsync(TimeSpan paradoHa, string motivo, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TuneloDb>();
-        var presos = await db.Impressoes.Where(i => i.Status == StatusImpressao.Processando).ToListAsync(ct);
+        var limite = DateTime.UtcNow - paradoHa;
+        var presos = await db.Impressoes
+            .Where(i => i.Status == StatusImpressao.Processando && i.AtualizadoEm <= limite)
+            .ToListAsync(ct);
+        var recuperados = 0;
         foreach (var i in presos)
         {
+            if (paradoHa > TimeSpan.Zero && _pontosEmAndamento.ContainsKey(i.PontoId)) continue; // ainda em andamento
             i.Status = StatusImpressao.Incerto;
-            i.Erro = "Serviço reiniciado durante o envio";
+            i.Erro = motivo;
             i.AtualizadoEm = DateTime.UtcNow;
-            db.Registrar(TiposEvento.Impressao, "Envio interrompido por reinício do serviço: marcado como INCERTO",
-                "aviso", i.PontoId, i.Id);
+            db.Registrar(TiposEvento.Impressao, $"{motivo}: marcado como INCERTO", "aviso", i.PontoId, i.Id);
+            recuperados++;
         }
-        if (presos.Count > 0) await db.SaveChangesAsync(ct);
+        if (recuperados > 0) await db.SaveChangesAsync(ct);
     }
 
     private async Task DistribuirAsync(CancellationToken ct)
@@ -158,7 +185,28 @@ public sealed class Despachante(
         job.AtualizadoEm = agora;
         await db.SaveChangesAsync(ct);
 
-        var r = await impressora.ImprimirAsync(ponto.TunnelIp, ponto.Porta, job.Zpl, job.Copias, ct);
+        // Teto global por trabalho, além dos timeouts de cada fase: nenhum envio trava a fila do ponto
+        ResultadoEnvio r;
+        using (var limite = CancellationTokenSource.CreateLinkedTokenSource(ct))
+        {
+            limite.CancelAfter(TempoMaximoPorTrabalho);
+            try
+            {
+                r = await impressora.ImprimirAsync(ponto.TunnelIp, ponto.Porta, job.Zpl, job.Copias, limite.Token);
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                // Falha fora do previsto: não deixa o trabalho preso em "Processando"
+                var motivo = ex is OperationCanceledException
+                    ? $"Tempo limite de {TempoMaximoPorTrabalho.TotalMinutes:0} min excedido"
+                    : $"Erro inesperado: {ex.Message}";
+                log.LogError(ex, "Falha inesperada no envio da impressão {Id}", job.Id);
+                Finalizar(db, job, StatusImpressao.Incerto, motivo, "aviso",
+                    $"Resultado incerto em '{ponto.Nome}': {motivo}. Confira e reenvie se necessário.");
+                await db.SaveChangesAsync(CancellationToken.None);
+                return true;
+            }
+        }
         AtualizarEstadoImpressora(db, ponto, r.Estado);
 
         switch (r.Fase)
@@ -193,7 +241,8 @@ public sealed class Despachante(
                 break;
         }
 
-        await db.SaveChangesAsync(ct);
+        // Já falou com a impressora: grava o resultado mesmo se o serviço estiver parando
+        await db.SaveChangesAsync(CancellationToken.None);
         return r.Fase != FaseEnvio.Conexao;
     }
 

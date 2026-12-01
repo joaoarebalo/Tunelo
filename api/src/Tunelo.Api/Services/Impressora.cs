@@ -40,8 +40,9 @@ public sealed class Impressora(IOptions<TuneloOptions> options)
             cts.CancelAfter(TimeSpan.FromSeconds(_opt.ConnectTimeoutSeconds));
             await tcp.ConnectAsync(ip, porta, cts.Token);
         }
-        catch (Exception ex) when (ex is SocketException or OperationCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when (!ct.IsCancellationRequested)
         {
+            // qualquer falha antes de conectar é segura para retentar (nada foi enviado)
             return new(FaseEnvio.Conexao, StatusImpressora.Inacessivel, $"Sem conexão com {ip}:{porta} ({Resumo(ex)})");
         }
 

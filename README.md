@@ -174,6 +174,8 @@ Imprimir pela VPN parece só "abrir um socket na 9100", mas na prática:
 | **Duas conexões na mesma impressora** | Fila **sequencial por ponto** e paralela entre pontos. O monitor não testa a impressora enquanto há envio em andamento. |
 | **MTU/MSS da VPN** (etiqueta com imagem trava) | Interfaces PPP com MTU 1400. Como as conexões até a impressora nascem na própria VPS, o MSS do TCP já sai ajustado, sem depender do roteador do ponto (que geralmente não tem essa opção). |
 | **Serviço reinicia no meio de um envio** | Na volta, trabalhos `Processando` viram `Incerto` (não dá para saber se imprimiu). |
+| **Envio trava ou dá erro inesperado** (a fila do ponto ficaria presa) | Cada fase tem timeout e há um **teto de 2 min por trabalho**. Erro fora do previsto vira `Incerto` em vez de ficar em `Processando`, e uma **varredura a cada minuto** recupera qualquer trabalho parado há mais de 5 min. A reserva por ponto é sempre liberada (`finally`). |
+| **Monitor e envio disputando a impressora** | O monitor **reserva o ponto** antes de testar a impressora: nunca abre uma segunda conexão durante um envio. |
 
 ## Acesso remoto aos roteadores (ponte)
 

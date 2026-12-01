@@ -94,9 +94,17 @@ public sealed class MonitorPontos(
 
         foreach (var p in pontos)
         {
-            if (despachante.Ocupado(p.Id)) continue; // não disputa a impressora com um envio
-            var estado = await impressora.VerificarAsync(p.TunnelIp, p.Porta, ct);
-            Despachante.AtualizarEstadoImpressora(db, p, estado);
+            // Reserva o ponto: nunca abre uma segunda conexão com a impressora durante um envio
+            if (!despachante.TentarReservar(p.Id)) continue;
+            try
+            {
+                var estado = await impressora.VerificarAsync(p.TunnelIp, p.Porta, ct);
+                Despachante.AtualizarEstadoImpressora(db, p, estado);
+            }
+            finally
+            {
+                despachante.Liberar(p.Id);
+            }
         }
         await db.SaveChangesAsync(ct);
     }

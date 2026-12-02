@@ -18,6 +18,10 @@
   <img alt="MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-lightgrey" />
 </p>
 
+<p align="center">
+  <img src="docs/img/painel-inicio.png" width="900" alt="Painel do Tunelo: mapa de pontos coloridos por estado" />
+</p>
+
 ---
 
 ## Sumário
@@ -25,6 +29,7 @@
 - [O problema](#o-problema)
 - [A ideia](#a-ideia)
 - [Topologia](#topologia)
+- [O painel](#o-painel)
 - [Como funciona, passo a passo](#como-funciona-passo-a-passo)
 - [Componentes](#componentes)
 - [Entrega confiável: os problemas difíceis](#entrega-confiável-os-problemas-difíceis)
@@ -89,7 +94,8 @@ flowchart TB
     VPN == "túnel L2TP<br/>10.100.0.N" ==> RN
 
     subgraph P1["Ponto 01 (qualquer lugar, atrás de NAT/CGNAT)"]
-        R1["Roteador dedicado<br/>DHCP com 1 IP · dst-nat :9100"] --> I1["Impressora<br/>192.168.0.100"]
+        NET1["Internet do local<br/>(modem/roteador da operadora)"] -- "porta WAN" --> R1["Roteador Tunelo<br/>DHCP com 1 IP · dst-nat :9100"]
+        R1 -- "porta LAN" --> I1["Impressora<br/>192.168.0.100"]
     end
     subgraph P2["Ponto 02"]
         R2["Roteador dedicado"] --> I2["Impressora"]
@@ -117,12 +123,33 @@ Mesmo diagrama em texto:
                   [Impressora]
 ```
 
+**Ligação física em cada ponto:** o roteador do Tunelo **não substitui** a internet do local, ele fica
+pendurado atrás dela, como qualquer aparelho da rede:
+
+```
+[Internet do local / roteador da operadora] ──(porta WAN)──▶ [Roteador Tunelo] ──(porta LAN)──▶ [Impressora]
+```
+
+O túnel L2TP sai pela internet que já existe no local, e a impressora fica sozinha na rede do roteador do Tunelo.
+
 **Decisões que tornam isso simples:**
 
 - **Um ponto = um roteador dedicado = uma impressora.** O DHCP do roteador entrega um único IP (o da impressora).
 - **O ponto disca para a VPS**, nunca o contrário: funciona atrás de NAT, NAT duplo e CGNAT, sem abrir porta no local.
 - **IP de túnel fixo por ponto** (vem do cadastro). O servidor fala com `IP_do_túnel:9100`, e as redes locais de pontos diferentes podem ser iguais (`192.168.0.0/24` em todos) sem conflito, sem netmap.
 - **A VPS não roteia entre túneis** (`ip_forward=0`): um ponto nunca enxerga outro.
+
+## O painel
+
+| Pontos (estado, impressora, ações) | Alarmes |
+|---|---|
+| <img src="docs/img/painel-pontos.png" alt="Lista de pontos" /> | <img src="docs/img/painel-alarmes.png" alt="Alarmes" /> |
+
+| Configurar roteador (credenciais e passo a passo gerados) |
+|---|
+| <img src="docs/img/painel-configurar-roteador.png" alt="Configurar roteador" /> |
+
+<sub>Prints com dados fictícios.</sub>
 
 ## Como funciona, passo a passo
 
@@ -189,6 +216,7 @@ Navegador ──▶ VPS:8881 (ponte) ──▶ API (dentro do túnel) ──▶ 
 - **Link de uso único:** vale por 2 minutos. Ao abrir, vira uma sessão em cookie HttpOnly, que **encerra após 30 min sem uso**.
 - **Raiz própria:** a ponte ocupa a raiz de uma porta própria, então o painel do roteador funciona sem reescrever HTML. `Host`, `Origin` e `Referer` são ajustados para o IP do roteador, porque firmwares TP-Link recusam requisições de outro host.
 - **Auditoria:** cada acesso fica registrado nos logs (quem abriu, qual ponto e qual porta).
+- **Sem domínio, a ponte não tem TLS:** entre o seu navegador e a VPS (porta 8881) o tráfego, inclusive a senha do painel do roteador, vai sem criptografia, e dentro do túnel L2TP puro também. Com domínio, a ponte deve ir para trás do Caddy com HTTPS (evolução planejada).
 - **No roteador:** é preciso ativar o **gerenciamento remoto** (no Archer C20: *Sistema → Gerenciamento remoto*, ex.: porta 8888).
 
 ## Segurança
@@ -200,6 +228,7 @@ Navegador ──▶ VPS:8881 (ponte) ──▶ API (dentro do túnel) ──▶ 
 - **Isolamento:** a VPS não encaminha pacotes entre túneis. O roteador do ponto só expõe a impressora, e só na 9100.
 - **Rotas internas** (avisos da VPN para a API) só aceitam chamadas de `127.0.0.1` com segredo, e o Caddy bloqueia `/internal` na borda.
 - **HTTPS automático** (Let's Encrypt) quando você usa um domínio.
+- **Ponte de acesso aos roteadores (porta 8881) ainda sem TLS:** o acesso passa pelo túnel L2TP até o roteador, mas o trecho navegador → VPS é HTTP puro. Use em redes confiáveis até a ponte ir para trás do Caddy com domínio.
 
 > ⚠️ **L2TP puro não é criptografado.** Ele foi escolhido por ser o que roteadores domésticos baratos (como o Archer C20) oferecem como cliente VPN. A autenticação usa CHAP/MS-CHAPv2 e o conteúdo trafega sem cifra. O conteúdo é a etiqueta. Se ela tiver dados sensíveis, use roteadores com suporte a L2TP/IPsec, WireGuard ou OpenVPN (ver [Limitações conhecidas](#limitações-conhecidas)).
 
@@ -264,6 +293,13 @@ curl -X POST https://SEU_DOMINIO/api/v1/impressoes \
 | `POST` | `/api/v1/impressoes` | Cria um trabalho (`ponto` pelo nome **ou** `pontoId`, `zpl`, `copias`, `idempotencyKey`). Responde `202` com o `id`. |
 | `GET` | `/api/v1/impressoes/{id}` | Status: `Pendente`, `Processando`, `Sucesso`, `Falha` ou `Incerto`. |
 | `GET` | `/api/v1/pontos` | Pontos ativos e se estão online. |
+
+> **E se a impressora não for Zebra?** O campo se chama `zpl`, mas o conteúdo é enviado **bruto (RAW)
+> na porta 9100**, então qualquer impressora de rede que aceite RAW 9100 recebe (EPL, ESC/POS, PCL...).
+> Só duas funções são específicas de Zebra/ZPL:
+> - **`^PQ` (cópias):** em outras linguagens, o Tunelo repete o conteúdo.
+> - **`~HS` (estado da impressora):** desligue com `HOST_STATUS=false` no `.env`, senão impressoras de
+>   outras linguagens podem imprimir o texto "~HS".
 
 ## Desenvolvimento local
 

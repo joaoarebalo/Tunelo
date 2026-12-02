@@ -53,6 +53,7 @@ services:
       Tunelo__InternalSecret: ${INTERNAL_SECRET}
       Tunelo__PublicHost: ${PUBLIC_HOST:-}
       Tunelo__MaxTentativas: ${MAX_TENTATIVAS:-3}
+      Tunelo__HostStatusEnabled: ${HOST_STATUS:-true}
       Tunelo__PontePortaPublica: ${ROUTER_PROXY_PORT:-8881}
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
